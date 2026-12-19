@@ -5,7 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { Plugin } from "@opencode/plugin";
 
-const API_URL = "http://localhost:3000/v1/audio/speech";
+const API_URL = "http://localhost:3002/v1/audio/speech";
 const VOICE = "af_sky";
 const SPEED = 1.4;
 const PLAYER = "ffplay.exe";
@@ -15,17 +15,18 @@ const log = (message: string) =>
   appendFileSync(LOG_FILE, `${new Date().toISOString()} ${message}\n`);
 const KILL_TOOL = "taskkill.exe";
 const DISABLED_FLAG = fileURLToPath(new URL("./disabled", import.meta.url));
-const SAY_PATTERN = /<say>([\s\S]*?)<\/say>/g;
+const SPEAK_PATTERN = /<speak>([\s\S]*?)<\/speak>/g;
 const CODE_PATTERN = /```[\s\S]*?```|`[^`\n]*`/g;
 const extractSpeech = (text: string) =>
-  [...text.replace(CODE_PATTERN, "").matchAll(SAY_PATTERN)].map(
+  [...text.replace(CODE_PATTERN, "").matchAll(SPEAK_PATTERN)].map(
     (match) => match[1],
   );
 const SPEECH_INSTRUCTION = [
-  "To speak a part of your reply aloud, wrap it in <say></say> tags.",
+  "Speak a part of your reply aloud, wrap it in <speak></speak> tags.",
   "Use short, complete sentences. Name the subject in each sentence.",
-  "Example: In GitHub Actions, on the summary page, the job failed.",
+  "Do not speak code blocks or file paths.",
   "Put details that the reader needs only in writing outside the tags.",
+  "Always speak something, but never everything.",
 ].join(" ");
 
 type Registration = { dispose(): Promise<void> };
@@ -85,7 +86,7 @@ const speak = async (input: string, generation: number) => {
       stdio: ["pipe", "ignore", "ignore"],
     },
   );
-  player.stdin.on("error", () => {});
+  player.stdin.on("error", () => { });
   let bytes = 0;
   for await (const chunk of response.body) {
     if (isStale()) break;
