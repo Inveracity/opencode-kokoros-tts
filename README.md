@@ -21,7 +21,9 @@ It enables a toggle at the top of the session window
 
 ## Kokoros Server
 
-Run the Kokoros text-to-speech server with Docker Compose.
+The kokoros server uses <https://github.com/lucasjinreal/Kokoros>
+
+Start it with docker compose
 
 ```sh
 docker compose up -d
@@ -36,13 +38,15 @@ curl -s -X POST http://localhost:3002/v1/audio/speech \
   -H "Content-Type: application/json" \
   -d '{
     "model": "tts-1",
-    "input": "hello from kokoros",
-    "voice": "af_sky",
-    "speed": 1.4,
+    "input": "a lot of the changes can now be activated via the fs_close flag, want me to do it?",
+    "voice": "af_sarah",
+    "speed": 1.3,
     "stream": true
   }' | \
   ffplay.exe -f s16le -ar 24000 -nodisp -autoexit -loglevel quiet -
 ```
+
+use the test.sh script to hear all the voices
 
 View logs and shut down
 
