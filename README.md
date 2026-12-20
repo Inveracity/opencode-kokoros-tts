@@ -1,5 +1,7 @@
 # OpenCode Speak
 
+<video src="video/opencode_speaks.mp4" controls width="100%"></video>
+
 Gives opencode the ability to speak out loud using Kokoros
 
 > This was setup specifically for me, but get your agent to adapt it to your setup if you find this repo.
