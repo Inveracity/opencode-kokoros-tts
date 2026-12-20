@@ -1,6 +1,6 @@
 services:
   kokoros:
-    image: ghcr.io/lucasjinreal/kokoros:main
+    image: ghcr.io/lucasjinreal/kokoros@sha256:0b6e62809b001f9aa3b5fd4fb3bdb19720a1e6b1d3764664d8f02c2fa2da1ea3
     container_name: kokoros
     command: openai
     ports:
