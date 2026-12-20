@@ -44,7 +44,7 @@ curl -s -X POST http://localhost:3002/v1/audio/speech \
   -H "Content-Type: application/json" \
   -d '{
     "model": "tts-1",
-    "input": "a lot of the changes can now be activated via the fs_close flag, want me to do it?",
+    "input": "hello opencode!",
     "voice": "af_sarah",
     "speed": 1.3,
     "stream": true
