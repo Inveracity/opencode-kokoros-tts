@@ -2,6 +2,8 @@
 
 Gives opencode the ability to speak out loud using Kokoros
 
+> This was setup specifically for me, but get your agent to adapt it to your setup if you find this repo.
+
 Windows11 Requirements:
 - WSL2
 - Docker desktop
@@ -9,8 +11,8 @@ Windows11 Requirements:
 - Bun installed inside WSL
 - ffmpeg installed outside WSL
 
-
 Linux Requirements: Not supported.
+
 MacOS Requirements: Not supported.
 
 ## Speak plugin
