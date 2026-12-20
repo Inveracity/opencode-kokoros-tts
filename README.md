@@ -1,6 +1,8 @@
 # OpenCode Speak
 
-<video src="video/opencode_speaks.mp4" controls width="100%"></video>
+<div>
+<video src="https://github.com/user-attachments/assets/3f677bc3-bcdf-4a10-a8a8-aeb9228b921f.mp4" controls></video>
+</div>
 
 Gives opencode the ability to speak out loud using Kokoros
 
