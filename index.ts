@@ -95,10 +95,8 @@ const speak = async (input: string, generation: number) => {
     ],
     { stdin: "pipe", stdout: "ignore", stderr: "ignore" },
   );
-  let bytes = 0;
   for await (const chunk of response.body) {
     if (isStale()) break;
-    bytes += chunk.length;
     player.stdin.write(chunk);
   }
   player.stdin.end();
