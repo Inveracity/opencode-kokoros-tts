@@ -1,0 +1,9 @@
+{
+  "name": "speak",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./gui-experimental": "./gui/plugin.toml"
+  }
+}

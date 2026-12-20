@@ -4,6 +4,7 @@ import { appendFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { Plugin } from "@opencode/plugin";
+import { Rpc } from "@opencode/plugin/rpc";
 
 const API_URL = "http://localhost:3002/v1/audio/speech";
 const VOICE = "af_sky";
@@ -47,6 +48,26 @@ shared.__speakState ??= {
 const state = shared.__speakState;
 
 const isEnabled = () => !existsSync(DISABLED_FLAG);
+const enabledState = {
+  type: "object",
+  properties: { enabled: { type: "boolean" } },
+  required: ["enabled"],
+  additionalProperties: false,
+} as const;
+const Speak = Rpc.define({
+  id: "speak",
+  methods: {
+    state: {
+      input: { type: "object", additionalProperties: false },
+      output: enabledState,
+    },
+    setEnabled: {
+      input: enabledState,
+      output: enabledState,
+    },
+  },
+  events: {},
+});
 
 const speak = async (input: string, generation: number) => {
   const isStale = () => state.generation !== generation;
@@ -172,6 +193,16 @@ export default Plugin.define({
         if (event.system.some((part) => part.text === SPEECH_INSTRUCTION))
           return;
         event.system.push({ type: "text", text: SPEECH_INSTRUCTION });
+      }),
+    );
+
+    track(
+      ctx.rpc.register(Speak, {
+        state: async () => ({ enabled: isEnabled() }),
+        setEnabled: async (input) => {
+          setEnabled((input as { enabled: boolean }).enabled);
+          return { enabled: isEnabled() };
+        },
       }),
     );
 
