@@ -1,8 +1,3 @@
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { appendFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
-import { setTimeout as delay } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
 import { Plugin } from "@opencode/plugin";
 import { Rpc } from "@opencode/plugin/rpc";
 
@@ -11,11 +6,8 @@ const VOICE = "af_sky";
 const SPEED = 1.4;
 const PLAYER = "ffplay.exe";
 const PLAYBACK_TIMEOUT_MS = 30_000;
-const LOG_FILE = "/tmp/opencode/speak.log";
-const log = (message: string) =>
-  appendFileSync(LOG_FILE, `${new Date().toISOString()} ${message}\n`);
 const KILL_TOOL = "taskkill.exe";
-const DISABLED_FLAG = fileURLToPath(new URL("./disabled", import.meta.url));
+const DISABLED_FLAG = `${import.meta.dir}/disabled`;
 const SPEAK_PATTERN = /<speak>([\s\S]*?)<\/speak>/g;
 const CODE_PATTERN = /```[\s\S]*?```|`[^`\n]*`/g;
 const extractSpeech = (text: string) =>
@@ -47,7 +39,7 @@ shared.__speakState ??= {
 };
 const state = shared.__speakState;
 
-const isEnabled = () => !existsSync(DISABLED_FLAG);
+const isEnabled = async () => !(await Bun.file(DISABLED_FLAG).exists());
 const enabledState = {
   type: "object",
   properties: { enabled: { type: "boolean" } },
@@ -71,9 +63,8 @@ const Speak = Rpc.define({
 
 const speak = async (input: string, generation: number) => {
   const isStale = () => state.generation !== generation;
-  if (isStale()) return log(`speak skipped stale generation=${generation}`);
+  if (isStale()) return;
 
-  log(`speak fetch start generation=${generation} chars=${input.length}`);
   const response = await fetch(API_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -85,14 +76,13 @@ const speak = async (input: string, generation: number) => {
       stream: true,
     }),
   });
-  log(`speak fetch status=${response.status}`);
   if (isStale()) return;
   if (!response.ok || !response.body)
     throw new Error(`TTS request failed: ${response.status}`);
 
-  const player = spawn(
-    PLAYER,
+  const player = Bun.spawn(
     [
+      PLAYER,
       "-f",
       "s16le",
       "-ar",
@@ -103,36 +93,38 @@ const speak = async (input: string, generation: number) => {
       "quiet",
       "-",
     ],
-    {
-      stdio: ["pipe", "ignore", "ignore"],
-    },
+    { stdin: "pipe", stdout: "ignore", stderr: "ignore" },
   );
-  player.stdin.on("error", () => { });
   let bytes = 0;
   for await (const chunk of response.body) {
     if (isStale()) break;
     bytes += chunk.length;
     player.stdin.write(chunk);
   }
-  log(`speak stream done bytes=${bytes}`);
   player.stdin.end();
   if (player.exitCode === null && player.signalCode === null)
-    await Promise.race([once(player, "exit"), delay(PLAYBACK_TIMEOUT_MS)]);
-  log(`speak player finished exit=${player.exitCode}`);
+    await Promise.race([player.exited, Bun.sleep(PLAYBACK_TIMEOUT_MS)]);
 };
 
 const killPlayback = () => {
   state.generation += 1;
-  const killer = spawn(KILL_TOOL, ["/IM", PLAYER, "/F"], { stdio: "ignore" });
-  killer.on("error", (error) => console.error(error));
+  try {
+    Bun.spawn([KILL_TOOL, "/IM", PLAYER, "/F"], {
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+  } catch (error) {
+    console.error(error);
+  }
 };
 
-const setEnabled = (enabled: boolean) => {
+const setEnabled = async (enabled: boolean) => {
   if (enabled) {
-    rmSync(DISABLED_FLAG, { force: true });
+    if (await Bun.file(DISABLED_FLAG).exists())
+      await Bun.file(DISABLED_FLAG).delete();
     return;
   }
-  writeFileSync(DISABLED_FLAG, "");
+  await Bun.write(DISABLED_FLAG, "");
   killPlayback();
 };
 
@@ -144,7 +136,6 @@ export default Plugin.define({
     const instanceID = (state.instance += 1);
     state.generation += 1;
     state.queue = Promise.resolve();
-    log(`setup instance=${instanceID} generation=${state.generation}`);
 
     const track = (pending: Promise<Registration>) => {
       void pending
@@ -158,10 +149,9 @@ export default Plugin.define({
     const enqueue = (text: string) => {
       if (!text.trim()) return;
       const generation = state.generation;
-      log(`enqueue generation=${generation} chars=${text.length}`);
       state.queue = state.queue
         .then(() => speak(text, generation))
-        .catch((error) => log(`speak error ${String(error)}`));
+        .catch((error) => console.error(error));
     };
 
     const listen = async () => {
@@ -169,24 +159,14 @@ export default Plugin.define({
         types: ["session.text.ended"],
         signal: controller.signal,
       })) {
-        log(
-          `event instance=${instanceID} active=${state.instance} id=${event.id} seen=${state.seen.has(event.id)}`,
-        );
         if (instanceID !== state.instance) break;
-        if (!isEnabled() || state.seen.has(event.id)) continue;
+        if (!(await isEnabled()) || state.seen.has(event.id)) continue;
         state.seen.add(event.id);
         const speeches = extractSpeech(event.data.text);
-        log(
-          `extracted count=${speeches.length} text=${JSON.stringify(event.data.text.slice(0, 160))}`,
-        );
         for (const speech of speeches) enqueue(speech);
       }
     };
-    void listen()
-      .catch((error) =>
-        log(`listen error instance=${instanceID} ${String(error)}`),
-      )
-      .finally(() => log(`listen ended instance=${instanceID}`));
+    void listen().catch((error) => console.error(error));
 
     track(
       ctx.session.hook("context", (event) => {
@@ -198,10 +178,10 @@ export default Plugin.define({
 
     track(
       ctx.rpc.register(Speak, {
-        state: async () => ({ enabled: isEnabled() }),
+        state: async () => ({ enabled: await isEnabled() }),
         setEnabled: async (input) => {
-          setEnabled((input as { enabled: boolean }).enabled);
-          return { enabled: isEnabled() };
+          await setEnabled((input as { enabled: boolean }).enabled);
+          return { enabled: await isEnabled() };
         },
       }),
     );
