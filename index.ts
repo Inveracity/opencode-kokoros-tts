@@ -2,7 +2,7 @@ import { Plugin } from "@opencode/plugin";
 import { Rpc } from "@opencode/plugin/rpc";
 
 const API_URL = "http://localhost:3002/v1/audio/speech";
-const VOICE = "af_sky";
+const VOICE = "af_sarah";
 const SPEED = 1.4;
 const PLAYER = "ffplay.exe";
 const PLAYBACK_TIMEOUT_MS = 30_000;
