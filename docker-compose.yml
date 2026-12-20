@@ -1,0 +1,8 @@
+services:
+  kokoros:
+    image: ghcr.io/lucasjinreal/kokoros:main
+    container_name: kokoros
+    command: openai
+    ports:
+      - "3002:3000"
+    restart: unless-stopped
